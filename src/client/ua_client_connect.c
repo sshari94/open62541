@@ -1077,8 +1077,11 @@ responseActivateSession(UA_Client *client, void *userdata,
 
     /* Check the (session) nonce length. The session nonce is the application
      * nonce (>= 32 bytes), independent of the SecurityPolicy's SecureChannel
-     * nonce length (e.g. the 64-byte ECC ephemeral key). */
-    if(ar->serverNonce.length < 32) {
+     * nonce length (e.g. the 64-byte ECC ephemeral key). With SecurityMode None
+     * the nonce is never used to sign the next request, so do not reject a short
+     * or empty nonce there (see the CreateSession check above). */
+    if(client->channel.securityMode != UA_MESSAGESECURITYMODE_NONE &&
+       ar->serverNonce.length < 32) {
         UA_LOG_ERROR(client->config.logging, UA_LOGCATEGORY_CLIENT,
                      "Session cannot be activated with a nonce "
                      "that is too short");
@@ -1975,8 +1978,12 @@ createSessionCallback(UA_Client *client, void *userdata,
 
     /* Check the (session) nonce length. The session nonce is the application
      * nonce (>= 32 bytes), independent of the SecurityPolicy's SecureChannel
-     * nonce length (e.g. the 64-byte ECC ephemeral key). */
-    if(csr->serverNonce.length < 32) {
+     * nonce length (e.g. the 64-byte ECC ephemeral key). With SecurityMode None
+     * the nonce is never used to sign the ActivateSession request, so do not
+     * reject a short or empty nonce there: some servers (e.g. on PLCs) return
+     * one, and rejecting it makes those devices unreachable over None. */
+    if(client->channel.securityMode != UA_MESSAGESECURITYMODE_NONE &&
+       csr->serverNonce.length < 32) {
         UA_LOG_ERROR(client->config.logging, UA_LOGCATEGORY_CLIENT,
                      "Session cannot be created with a nonce "
                      "that is too short");
